@@ -1,0 +1,107 @@
+# =============================================================================
+# config/config.yaml
+# Master configuration for the GATK WGS/WES Variant Calling Pipeline
+# Edit paths here — the pipeline reads everything from this file.
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# Reference genome & resource bundle (hg38)
+# ---------------------------------------------------------------------------
+genome: "resources/hg38/chr20.fasta"          # Change to full genome for production
+
+known_sites:
+  dbsnp:   "resources/known_sites/Homo_sapiens_assembly38.dbsnp138.vcf"
+  mills:   "resources/known_sites/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz"
+  # Optional — uncomment for higher-quality BQSR
+  # hapmap: "resources/known_sites/hapmap_3.3.hg38.vcf.gz"
+  # omni:   "resources/known_sites/1000G_omni2.5.hg38.vcf.gz"
+
+# For VQSR (requires larger cohort — leave empty for WES hard filters)
+vqsr_resources:
+  hapmap:  "resources/known_sites/hapmap_3.3.hg38.vcf.gz"
+  omni:    "resources/known_sites/1000G_omni2.5.hg38.vcf.gz"
+  g1000:   "resources/known_sites/1000G_phase1.snps.high_confidence.hg38.vcf.gz"
+  dbsnp:   "resources/known_sites/Homo_sapiens_assembly38.dbsnp138.vcf"
+
+# ---------------------------------------------------------------------------
+# Sample definitions
+# type: germline  → HaplotypeCaller + VQSR/hard-filter
+# type: somatic   → Mutect2 + FilterMutectCalls (requires matched_normal)
+# ---------------------------------------------------------------------------
+samples:
+  HG002_germline:
+    type:      germline
+    r1:        "data/samples/HG002_R1.fastq.gz"
+    r2:        "data/samples/HG002_R2.fastq.gz"
+    intervals: "chr20"          # Restrict to chr20 for testing; remove for WGS
+    # BQSR read-group tags
+    rg_id:    "HG002"
+    rg_sm:    "HG002"
+    rg_pl:    "ILLUMINA"
+    rg_lb:    "HG002_lib1"
+    rg_pu:    "HG002_unit1"
+
+  # ---------------------------------------------------------------------------
+  # Somatic pair example — uncomment and fill in paths when ready
+  # ---------------------------------------------------------------------------
+  # TCGA_LUAD_tumor:
+  #   type:           somatic
+  #   r1:             "data/samples/tumor_R1.fastq.gz"
+  #   r2:             "data/samples/tumor_R2.fastq.gz"
+  #   matched_normal: "data/samples/normal_R1.fastq.gz"  # used for Mutect2 PoN
+  #   intervals:      "chr20"
+  #   rg_id: "TUMOR"
+  #   rg_sm: "TUMOR"
+  #   rg_pl: "ILLUMINA"
+  #   rg_lb: "TUMOR_lib1"
+  #   rg_pu: "TUMOR_unit1"
+
+# ---------------------------------------------------------------------------
+# Tool parameters
+# ---------------------------------------------------------------------------
+bwa:
+  threads: 4
+  extra:   "-K 100000000 -Y"     # recommended for GATK compatibility
+
+trimmomatic:
+  adapters: "resources/adapters/TruSeq3-PE.fa"
+  leading:  3
+  trailing: 3
+  sliding_window: "4:15"
+  minlen:   36
+
+gatk:
+  java_opts: "-Xmx8g -XX:ParallelGCThreads=2"
+  haplotypecaller:
+    emit_ref_confidence: "GVCF"
+    stand_call_conf:     30
+  mutect2:
+    af_of_alleles_not_in_resource: 0.0000025
+  genotype_gvcfs:
+    stand_call_conf: 30
+  vqsr:
+    snp_max_gaussians: 4          # lower for smaller cohorts
+    indel_max_gaussians: 4
+  hard_filter:                    # used when VQSR is not applicable (WES)
+    snp_filter:   "QD < 2.0 || FS > 60.0 || MQ < 40.0 || MQRankSum < -12.5 || ReadPosRankSum < -8.0"
+    indel_filter: "QD < 2.0 || FS > 200.0 || ReadPosRankSum < -20.0"
+
+annovar:
+  db_path:   "resources/annovar/humandb"
+  build_ver: "hg38"
+  protocols: "refGene,clinvar_20221231,gnomad_genome,dbnsfp42c"
+  operation: "g,f,f,f"
+
+multiqc:
+  extra: "--interactive"
+
+# ---------------------------------------------------------------------------
+# Output directories (do not change unless you reorganise the repo)
+# ---------------------------------------------------------------------------
+outdir:
+  qc:       "results/qc"
+  align:    "results/align"
+  preproc:  "results/preprocess"
+  germline: "results/germline"
+  somatic:  "results/somatic"
+  logs:     "logs"

@@ -1,0 +1,11 @@
+name: gatk_annotate
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - python=3.11
+  - bcftools=1.19
+  - perl=5.32               # ANNOVAR is Perl-based
+  - pip:
+      - cyvcf2==0.30.28     # fast VCF parsing in Python

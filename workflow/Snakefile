@@ -1,0 +1,76 @@
+# =============================================================================
+# GATK Best-Practices WGS/WES Variant Calling Pipeline
+# Author: Talha Rehman
+# Description: End-to-end germline + somatic variant calling pipeline
+# =============================================================================
+
+import os
+import yaml
+from pathlib import Path
+
+configfile: "config/config.yaml"
+
+# ---------------------------------------------------------------------------
+# Derive sample lists from config
+# ---------------------------------------------------------------------------
+SAMPLES         = list(config["samples"].keys())
+GERMLINE_SAMPLES = [s for s, v in config["samples"].items() if v["type"] == "germline"]
+SOMATIC_SAMPLES  = [s for s, v in config["samples"].items() if v["type"] == "somatic"]
+
+# ---------------------------------------------------------------------------
+# Include rule modules
+# ---------------------------------------------------------------------------
+include: "rules/qc.smk"
+include: "rules/align.smk"
+include: "rules/preprocess.smk"
+include: "rules/germline.smk"
+include: "rules/somatic.smk"
+include: "rules/filter.smk"
+include: "rules/annotate.smk"
+include: "rules/report.smk"
+
+# ---------------------------------------------------------------------------
+# Target rule — ask for the final outputs of every sample
+# ---------------------------------------------------------------------------
+rule all:
+    input:
+        # MultiQC report
+        "results/qc/multiqc_report.html",
+
+        # Germline final VCFs (filtered + annotated)
+        expand(
+            "results/germline/{sample}/filtered/{sample}.filtered.vcf.gz",
+            sample=GERMLINE_SAMPLES,
+        ),
+        expand(
+            "results/germline/{sample}/annotated/{sample}.annotated.vcf",
+            sample=GERMLINE_SAMPLES,
+        ),
+        expand(
+            "results/germline/{sample}/report/{sample}_variant_report.html",
+            sample=GERMLINE_SAMPLES,
+        ),
+
+        # Somatic final VCFs (filtered + annotated)
+        expand(
+            "results/somatic/{sample}/filtered/{sample}.filtered.vcf.gz",
+            sample=SOMATIC_SAMPLES,
+        ),
+        expand(
+            "results/somatic/{sample}/annotated/{sample}.annotated.vcf",
+            sample=SOMATIC_SAMPLES,
+        ),
+        expand(
+            "results/somatic/{sample}/report/{sample}_variant_report.html",
+            sample=SOMATIC_SAMPLES,
+        ),
+
+        # Pipeline-wide summary
+        "results/pipeline_summary.html",
+
+
+# ---------------------------------------------------------------------------
+# Wildcard constraints — keeps sample names unambiguous
+# ---------------------------------------------------------------------------
+wildcard_constraints:
+    sample = "|".join(SAMPLES) if SAMPLES else "NOSAMPLE",
